@@ -19,6 +19,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -148,6 +150,33 @@ class ContextCompactorTest {
         val events = mutableListOf<AgentEvent>()
         compactor.compactIfNeeded(original, provider, currentInputTokens = 99_999, onEvent = { events.add(it) })
         assertTrue(events.any { it is AgentEvent.CompactionStarted })
+    }
+
+    @Test
+    fun projectionClipsLongToolArguments() {
+        val message = AgentMessage.AssistantMessage(
+            content = "",
+            toolCalls = listOf(
+                ToolCall("call", "editFile", JsonObject(mapOf("patch" to JsonPrimitive("x".repeat(10_000)))))
+            )
+        )
+        val text = CompactionText.project(message)
+        assertTrue(text.length < 3_000)
+        assertTrue(text.contains("characters omitted"))
+    }
+
+    @Test
+    fun hugeWindowStillCompactsAtAbsoluteCeiling() = runTest {
+        prepare(context = 1_000_000)
+        val original = buildList {
+            repeat(6) { i ->
+                add(AgentMessage.UserMessage(id = "u$i", content = "汉".repeat(50_000)))
+                add(AgentMessage.AssistantMessage(id = "a$i", content = "done"))
+            }
+            add(AgentMessage.UserMessage(id = "goal", content = "continue"))
+        }
+        assertFalse(compactor.compactIfNeeded(original, provider, currentInputTokens = 119_999).compacted)
+        assertTrue(compactor.compactIfNeeded(original, provider, currentInputTokens = 120_001).compacted)
     }
 
     @Test

@@ -36,8 +36,9 @@ class ToolOutputStore @Inject constructor(
     private companion object {
         const val TAG = "ToolOutputStore"
         const val OUTPUT_DIR = "tool-output"
-        const val HEAD_CHARS = 20_000
-        const val TAIL_CHARS = 20_000
+        // 单结果回传上限 16k 字符：超出即落盘，模型只拿头尾；避免一次大日志在后续每个回合重发。
+        const val HEAD_CHARS = 8_000
+        const val TAIL_CHARS = 8_000
         const val MAX_INLINE_CHARS = HEAD_CHARS + TAIL_CHARS
         val LARGE_TEXT_FIELDS = listOf("output", "content", "text", "stdout", "stderr", "body", "result")
         val TIMESTAMP_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
